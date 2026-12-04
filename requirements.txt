@@ -1,0 +1,7 @@
+# mysql-connector-python: it's Python's MySQL driver so that we can
+#connect to database from our Python script
+mysql-connector-python
+# requests: this is a module we use to fetch database from OpenAQ API
+requests
+# python-dotenv: this is used to read OpenAQ API key from .env file so that we do not need hardcode it
+python-dotenv
