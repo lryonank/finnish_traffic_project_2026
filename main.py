@@ -8,14 +8,14 @@ import requests
 from dotenv import load_dotenv
 import time
 
-from datetime import datetime
-
+from datetime import datetime, timezone
 
 load_dotenv()
 
-# Base url for the open data location. The page does not require registration se header is using
-# generic "Digitraffic-user" as user name
+# Base url for the open data location.
 BASE_URL = "https://afir.digitraffic.fi/api/charging-network/v1"
+# The page does not require registration se header is using "Digitraffic-user" which is
+# menationed as allows access header in Digitraffic API
 HEADERS = {
     "Digitraffic-User": os.getenv("DIGITRAFFIC_USER", "YourName/ChargingApp 0.1"),
     "Accept": "application/json",
@@ -120,6 +120,9 @@ def flatten_connector_tariffs(locations):
                 for tariff_id in conn.get("tariffIds") or []:
                     rows.add((ev["id"], index, tariff_id))
     return sorted(rows)
+
+def fetch_statuses():
+    return fetch_all("locations/statuses", "statuses")
 
 
 # Here are the functions to save the data into SQL database
@@ -342,6 +345,40 @@ def save_tariffs(tariffs):
     finally:
         conn.close()
 
+def save_statuses(statuses):
+    fetched_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            for s in statuses:
+                cursor.execute(
+                    """
+                    INSERT INTO evse_status_current (
+                        evse_id, status, status_changed_at, status_updated_at, fetched_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON DUPLICATE KEY UPDATE
+                        status = VALUES(status),
+                        status_changed_at = VALUES(status_changed_at),
+                        status_updated_at = VALUES(status_updated_at),
+                        fetched_at = VALUES(fetched_at)
+                    """,
+                    (
+                        s["evseId"],
+                        s["status"],
+                        parse_timestamp(s.get("modifiedAt")),
+                        parse_timestamp(s.get("lastUpdatedAt")),
+                        fetched_at,
+                    ),
+                )
+        conn.commit()
+        log.info("saved %d evse statuses", len(statuses))
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
 # Here are the action function to fetch and save the above defined operations
 
 def fetch_and_save_operators():
@@ -469,6 +506,30 @@ def fetch_and_save_connector_tariffs():
     except Exception:
         log.exception("database write failed")
 
+def fetch_and_save_statuses():
+    try:
+        statuses = fetch_statuses()
+    except requests.RequestException as e:
+        log.error("Digitraffic request failed: %s", e)
+        return
+
+    try:
+        missing = find_missing_ids("evses", {s["evseId"] for s in statuses})
+    except Exception:
+        log.exception("could not read evses from the database")
+        return
+
+    log.info("statuses: %d, parent evses missing from database: %d", len(statuses), len(missing))
+    if missing:
+        log.warning("skipping statuses for %d evses not in the database, example: %s",
+                    len(missing), next(iter(missing)))
+        statuses = [s for s in statuses if s["evseId"] not in missing]
+
+    try:
+        save_statuses(statuses)
+    except Exception:
+        log.exception("database write failed")
+
 
 # This is the main user menu structure
 def main():
@@ -476,7 +537,7 @@ def main():
         choice = input(
             "Choose what you want to do\n 0: quit \n 1: fetch operators \n 2: fetch locations \n "
             "3: fetch charging points (evses) \n 4: fetch connectors \n 5: fetch tariffs \n "
-            "6: fetch connector tariffs \n ").strip()
+            "6: fetch connector tariffs \n 7: fetch connector status \n ").strip()
         if choice == "0":
             break
         elif choice == "1":
@@ -491,6 +552,8 @@ def main():
             fetch_and_save_tariffs()
         elif choice == "6":
             fetch_and_save_connector_tariffs()
+        elif choice == "7":
+            fetch_and_save_statuses()
         else:
             print("Choose number between 0 and 6")
 
