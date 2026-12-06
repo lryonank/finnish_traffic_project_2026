@@ -7,10 +7,13 @@
 
 USE afir_database;
 
-CREATE TABLE IF NOT EXISTS connector_tariffs (
-    connector_id INT         NOT NULL,   -- references connectors.id
-    tariff_id    VARCHAR(50) NOT NULL,   -- references tariffs.id
-    PRIMARY KEY (connector_id, tariff_id),
-    FOREIGN KEY (connector_id) REFERENCES connectors(id),
-    FOREIGN KEY (tariff_id)    REFERENCES tariffs(id)
+CREATE TABLE connector_tariffs (
+    evse_id         VARCHAR(50)      NOT NULL,
+    connector_index TINYINT UNSIGNED NOT NULL,
+    tariff_id       VARCHAR(100)     NOT NULL,
+    PRIMARY KEY (evse_id, connector_index, tariff_id),
+    CONSTRAINT fk_ct_connector FOREIGN KEY (evse_id, connector_index)
+        REFERENCES connectors (evse_id, connector_index) ON DELETE CASCADE,
+    CONSTRAINT fk_ct_tariff FOREIGN KEY (tariff_id)
+        REFERENCES tariffs (id) ON DELETE CASCADE
 );

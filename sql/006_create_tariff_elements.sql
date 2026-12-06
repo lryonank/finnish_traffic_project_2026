@@ -3,10 +3,12 @@
 
 USE afir_database;
 
-CREATE TABLE IF NOT EXISTS tariff_elements (
-    id          	INT AUTO_INCREMENT PRIMARY KEY,  	-- surrogate key, the API gives elements no ID
-    tariff_id   	VARCHAR(50) NOT NULL,            	-- references tariffs.id
-    start_time  	TIME,                            	-- elements[].restrictions.startTime, e.g. '07:00', local time
-    end_time    	TIME,                            	-- elements[].restrictions.endTime, e.g. '20:00', local time
-    FOREIGN KEY (tariff_id) REFERENCES tariffs(id)
+CREATE TABLE tariff_elements (
+    tariff_id     VARCHAR(100)     NOT NULL,
+    element_index TINYINT UNSIGNED NOT NULL,  -- position in the tariff's elements list
+    start_time    CHAR(5),                    -- restrictions.startTime, e.g. '07:00'
+    end_time      CHAR(5),                    -- restrictions.endTime, e.g. '20:00'
+    PRIMARY KEY (tariff_id, element_index),
+    CONSTRAINT fk_elements_tariff FOREIGN KEY (tariff_id)
+        REFERENCES tariffs (id) ON DELETE CASCADE
 );
