@@ -10,6 +10,6 @@ CREATE TABLE IF NOT EXISTS evse_status_current (
     status_changed_at DATETIME,                  -- statuses[].modifiedAt, when the status last changed, UTC
     status_updated_at DATETIME,                  -- statuses[].lastUpdatedAt, when Digitraffic last updated it, UTC
     fetched_at        DATETIME NOT NULL,         -- set by your ingest when this row was last written, UTC
-    INDEX idx_status (status),                   -- you filter on status, so index it (R1)
+    INDEX idx_status (status),                   -- filter on status, so index it  (R1)
     FOREIGN KEY (evse_id) REFERENCES evses(id)
 );

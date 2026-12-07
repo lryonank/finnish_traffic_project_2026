@@ -8,14 +8,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # folder with the numbered SQL scripts, one level up from ingest/
-SQL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sql")
+SQL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sql")
 
 
 def create_database_schema():
     # connect without a database name, because script 000 creates the database
     conn = None
     try:
-        conn = mysql.connector.connect(host=os.getenv("HOST"), user=os.getenv("DB_USER"),
+        conn = mysql.connector.connect(host=os.getenv("DB_HOST"), user=os.getenv("DB_USER"),
                                        password=os.getenv("DB_PWD"))
     except Exception:
         traceback.print_exc()
@@ -29,13 +29,15 @@ def create_database_schema():
                     continue
 
                 print(f"running {file_name}")
-                with open(os.path.join(SQL_DIR, file_name), encoding="utf-8") as f:
+                with open(os.path.join(SQL_DIR, file_name), encoding="utf-8-sig") as f:
                     script = f.read()
 
-                # multi=True runs every statement in the file, but returns an iterator
-                # that must be consumed for the statements to actually run
-                for _ in cursor.execute(script, multi=True):
-                    pass
+                try:
+                    conn.cmd_query(script)
+                    conn.consume_results()
+                except Exception:
+                    print(f"failed in {file_name}")
+                    raise
 
             conn.commit()
             print("database setup complete")

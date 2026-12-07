@@ -1,5 +1,7 @@
 
-# this is the main file which is the entry point for everything
+# this is the main file for the database content fetching and saving
+# run the file with: python.py
+
 import logging
 import os
 
@@ -126,6 +128,8 @@ def fetch_statuses():
 
 
 # Here are the functions to save the data into SQL database
+# ON DUPLICATE KEY UPDATE clause in each insert makes the reruns safe hence fills
+# idempotent requirements
 def save_operators(operators):
     conn = get_connection()
     try:

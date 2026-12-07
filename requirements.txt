@@ -5,3 +5,6 @@ mysql-connector-python
 requests
 # python-dotenv: this is used to read OpenAQ API key from .env file so that we do not need hardcode it
 python-dotenv
+
+# this is needed for Flask in REST API
+Flask==3.1.3

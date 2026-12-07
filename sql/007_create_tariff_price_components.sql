@@ -1,3 +1,8 @@
+-- 007_create_tariff_price_components.sql
+-- Prices of a tariff element, from tariffs[].elements[].priceComponents[] in /api/charging-network/v1/tariffs
+-- Price components have no ID in the feed, so the key is the element's key plus the component's position.
+
+
 USE afir_database;
 
 CREATE TABLE tariff_price_components (

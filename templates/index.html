@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finnish EV Charging</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 24px 32px;
+      border-bottom: 1px solid #334155;
+    }
+    header h1 { margin: 0; font-size: 1.6rem; }
+    header p { margin: 4px 0 0; color: var(--muted); }
+    main { padding: 24px 32px; max-width: 1200px; margin: 0 auto; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    .card .label { color: var(--muted); font-size: 0.85rem; }
+    .card .value { font-size: 1.8rem; font-weight: 600; margin-top: 4px; }
+    .panel {
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    input, select, button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+    }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #334155; }
+    th { color: var(--muted); font-weight: 500; }
+    .pager { display: flex; gap: 12px; align-items: center; margin-top: 12px; color: var(--muted); }
+    .error {
+      display: none;
+      background: #450a0a;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .error.show { display: block; }
+    .empty { color: var(--muted); padding: 12px 0; }
+    .chart-box { position: relative; height: 320px; }
+    footer {
+      padding: 16px 32px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      border-top: 1px solid #334155;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Finnish EV Charging</h1>
+  <p>Charging points and their current status, from the Digitraffic AFIR open data.</p>
+</header>
+
+<main>
+  <div id="error" class="error" role="alert"></div>
+
+  <section class="cards" id="cards">
+    <div class="card"><div class="label">Charging points</div><div class="value" id="total">…</div></div>
+    <div class="card"><div class="label">Available now</div><div class="value" id="available">…</div></div>
+    <div class="card"><div class="label">Charging now</div><div class="value" id="charging">…</div></div>
+    <div class="card"><div class="label">Operators</div><div class="value" id="operators">…</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Status by operator</h2>
+    <div class="chart-box"><canvas id="statusChart"></canvas></div>
+    <p id="chartEmpty" class="empty" hidden>No status data yet. Run option 7 in the ingest menu.</p>
+  </section>
+
+    <section class="panel">
+    <h2>Map of charging locations</h2>
+    <p class="empty">Green: at least one charging point available. Grey: none available or no status data.</p>
+    <div id="map" style="height: 420px; border-radius: 8px;"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Locations</h2>
+    <div class="toolbar">
+      <input id="city" type="text" placeholder="Filter by city, e.g. Lahti">
+      <button id="search">Search</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Name</th><th>City</th><th>Operator</th><th>Latitude</th><th>Longitude</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="tableEmpty" class="empty" hidden>No locations match this filter.</p>
+    <div class="pager">
+      <button id="prev">Previous</button>
+      <span id="pageInfo"></span>
+      <button id="next">Next</button>
+    </div>
+  </section>
+    <section class="panel">
+    <h2>Tariffs</h2>
+    <div class="toolbar">
+      <input id="tariffSearch" type="text" placeholder="Filter by tariff ID">
+      <button id="tariffFind">Find</button>
+    </div>
+    <p class="empty">Energy prices in EUR per kWh, before VAT where VAT is shown separately. Click a row for its time windows.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Tariff</th><th>Type</th><th>Currency</th><th>Min energy price</th><th>Max energy price</th><th>Tax included</th>
+        </tr>
+      </thead>
+      <tbody id="tariffRows"></tbody>
+    </table>
+    <p id="tariffEmpty" class="empty" hidden>No tariffs found.</p>
+    <div id="tariffDetail"></div>
+    <div class="pager">
+      <button id="tariffPrev">Previous</button>
+      <span id="tariffPageInfo"></span>
+      <button id="tariffNext">Next</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Data: Digitraffic (CC BY 4.0), https://www.digitraffic.fi. Used under the Digitraffic fair-use guidance.
+</footer>
+
+<script>
+  const PAGE_SIZE = 20;
+  let offset = 0;
+  let total = 0;
+  let chart = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function showError(message) {
+    const box = $("error");
+    box.textContent = message;
+    box.classList.add("show");
+  }
+
+  function clearError() {
+    $("error").classList.remove("show");
+  }
+
+  // One place that calls the API, so every error is handled the same way.
+  async function api(path) {
+    let res;
+    try {
+      res = await fetch(path);
+    } catch (err) {
+      throw new Error("Cannot reach the server. Is application.py running?");
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const message = body && body.error ? body.error.message : `Request failed with status ${res.status}`;
+      throw new Error(message);
+    }
+    return body;
+  }
+
+  // Summary cards and chart, from the aggregate endpoint.
+  async function loadSummary() {
+    const body = await api("/api/summary/status-by-operator");
+    const rows = body.data;
+
+    let totalEvses = 0, available = 0, charging = 0;
+    const operators = new Set();
+    const statuses = new Set();
+    const byOperator = {};
+
+    for (const r of rows) {
+      totalEvses += r.evse_count;
+      operators.add(r.operator);
+      statuses.add(r.status);
+      if (r.status === "AVAILABLE") available += r.evse_count;
+      if (r.status === "CHARGING") charging += r.evse_count;
+      byOperator[r.operator] = byOperator[r.operator] || {};
+      byOperator[r.operator][r.status] = r.evse_count;
+    }
+
+    $("total").textContent = totalEvses.toLocaleString();
+    $("available").textContent = available.toLocaleString();
+    $("charging").textContent = charging.toLocaleString();
+    $("operators").textContent = operators.size;
+
+    if (rows.length === 0) {
+      $("chartEmpty").hidden = false;
+      return;
+    }
+    $("chartEmpty").hidden = true;
+
+    const labels = [...operators];
+    const datasets = [...statuses].map((status) => ({
+      label: status,
+      data: labels.map((op) => (byOperator[op] && byOperator[op][status]) || 0),
+    }));
+
+    if (chart) chart.destroy();
+    chart = new Chart($("statusChart"), {
+      type: "bar",
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: "#e2e8f0" } } },
+        scales: {
+          x: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
+          y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
+        },
+      },
+    });
+  }
+
+  // Locations table, with paging and a city filter, from the collection endpoint.
+  async function loadLocations() {
+    const city = $("city").value.trim();
+    const params = new URLSearchParams({ limit: PAGE_SIZE, offset });
+    if (city) params.set("city", city);
+
+    const body = await api(`/api/locations?${params}`);
+    total = body.meta.total;
+
+    const tbody = $("rows");
+    tbody.innerHTML = "";
+    for (const loc of body.data) {
+      const tr = document.createElement("tr");
+      [loc.name, loc.city, loc.operator_id, loc.latitude, loc.longitude].forEach((value) => {
+        const td = document.createElement("td");
+        td.textContent = value ?? "–";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+
+    $("tableEmpty").hidden = body.data.length > 0;
+    const first = total === 0 ? 0 : offset + 1;
+    const last = Math.min(offset + PAGE_SIZE, total);
+    $("pageInfo").textContent = `${first}–${last} of ${total}`;
+    $("prev").disabled = offset === 0;
+    $("next").disabled = offset + PAGE_SIZE >= total;
+  }
+
+  async function refresh() {
+    clearError();
+    const results = await Promise.allSettled([loadSummary(), loadLocations(), loadMap(), loadTariffs()]);
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length) {
+      showError(`Some data could not be loaded: ${failed[0].reason.message}`);
+    }
+  }
+
+  $("search").addEventListener("click", () => {
+    offset = 0;
+    loadLocations().catch((e) => showError(e.message));
+  });
+  $("city").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("search").click();
+  });
+  $("prev").addEventListener("click", () => {
+    offset = Math.max(0, offset - PAGE_SIZE);
+    loadLocations().catch((e) => showError(e.message));
+  });
+  $("next").addEventListener("click", () => {
+    offset += PAGE_SIZE;
+    loadLocations().catch((e) => showError(e.message));
+  });
+
+    let map = null;
+  let markers = null;
+
+  // Escape text from the feed before it goes into popup HTML.
+  function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  // "0.2400" for one price, "0.1594–0.2400" for a range.
+  function priceRange(min, max) {
+    if (min == null) return "no energy price";
+    const low = Number(min).toFixed(4);
+    const high = Number(max).toFixed(4);
+    return low === high ? low : `${low}–${high}`;
+  }
+
+  function buildPopup(p) {
+    return `<strong>${esc(p.name ?? "Unnamed location")}</strong><br>
+      ${esc(p.city ?? "")}<br>
+      Charging points: ${p.evse_count} (available: ${p.available_count || 0})<br>
+      Energy price: ${esc(priceRange(p.min_energy_price, p.max_energy_price))} EUR/kWh
+      <div class="popup-tariffs" style="margin-top:8px"></div>`;
+  }
+
+  // Runs when a popup opens, so the tariff list is fetched only for the location clicked.
+  async function loadPopupTariffs(locationId, popupEl) {
+    const box = popupEl.querySelector(".popup-tariffs");
+    if (!box) return;
+    box.textContent = "Loading tariffs…";
+    try {
+      const body = await api(`/api/locations/${encodeURIComponent(locationId)}/tariffs`);
+      const shown = body.data.slice(0, 5);
+      const items = shown.map((t) =>
+        `<li>${esc(t.type ?? "Tariff")}, ${esc(t.currency)}: ` +
+        `${esc(priceRange(t.min_energy_price, t.max_energy_price))}</li>`
+      ).join("");
+      const more = body.data.length > shown.length
+        ? `<li>and ${body.data.length - shown.length} more</li>` : "";
+      box.innerHTML = `<strong>Tariffs</strong><ul style="margin:4px 0 0 16px;padding:0">${items}${more}</ul>`;
+    } catch (err) {
+      box.textContent = "Tariffs not available for this location.";
+    }
+  }
+
+  async function loadMap() {
+    const body = await api("/api/map");
+
+    if (!map) {
+      map = L.map("map").setView([64.5, 26.0], 5);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "© OpenStreetMap contributors",
+      }).addTo(map);
+      markers = L.layerGroup().addTo(map);
+    }
+
+    markers.clearLayers();
+    for (const p of body.data) {
+      const available = p.available_count || 0;
+      const color = available > 0 ? "#22c55e" : "#64748b";
+      L.circleMarker([p.latitude, p.longitude], {
+        radius: 6,
+        color,
+        fillColor: color,
+        fillOpacity: 0.8,
+        weight: 1,
+      })
+        .bindPopup(buildPopup(p))
+        .on("popupopen", (e) => loadPopupTariffs(p.id, e.popup.getElement()))
+        .addTo(markers);
+    }
+  }
+
+const TARIFF_PAGE = 20;
+  let tariffOffset = 0;
+  let tariffTotal = 0;
+
+  function money(value) {
+    return value == null ? "–" : Number(value).toFixed(4);
+  }
+
+  async function loadTariffs() {
+    const id = $("tariffSearch").value.trim();
+    // A search by ID goes straight to the detail view, so the table can stay on the current page.
+    const params = new URLSearchParams({ limit: TARIFF_PAGE, offset: tariffOffset });
+    const body = await api(`/api/tariffs?${params}`);
+    tariffTotal = body.meta.total;
+
+    const tbody = $("tariffRows");
+    tbody.innerHTML = "";
+    for (const t of body.data) {
+      const tr = document.createElement("tr");
+      tr.style.cursor = "pointer";
+      [t.id, t.type ?? "–", t.currency, money(t.min_energy_price), money(t.max_energy_price), t.tax_included ?? "–"]
+        .forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+      tr.addEventListener("click", () => showTariff(t.id).catch((e) => showError(e.message)));
+      tbody.appendChild(tr);
+    }
+
+    $("tariffEmpty").hidden = body.data.length > 0;
+    const first = tariffTotal === 0 ? 0 : tariffOffset + 1;
+    const last = Math.min(tariffOffset + TARIFF_PAGE, tariffTotal);
+    $("tariffPageInfo").textContent = `${first}–${last} of ${tariffTotal}`;
+    $("tariffPrev").disabled = tariffOffset === 0;
+    $("tariffNext").disabled = tariffOffset + TARIFF_PAGE >= tariffTotal;
+  }
+
+  async function showTariff(id) {
+    const body = await api(`/api/tariffs/${encodeURIComponent(id)}`);
+    const t = body.data;
+    const detail = $("tariffDetail");
+    detail.innerHTML = "";
+
+    const heading = document.createElement("h3");
+    heading.textContent = `${t.id} (${t.currency}${t.type ? ", " + t.type : ""})`;
+    detail.appendChild(heading);
+
+    for (const el of t.elements) {
+      const window = document.createElement("p");
+      const from = el.start_time ?? "–";
+      const to = el.end_time ?? "–";
+      window.textContent = `Time window ${from} to ${to}`;
+      detail.appendChild(window);
+
+      const table = document.createElement("table");
+      table.innerHTML = "<thead><tr><th>Type</th><th>Price</th><th>VAT %</th><th>Step size</th></tr></thead>";
+      const tbody = document.createElement("tbody");
+      for (const pc of el.price_components) {
+        const tr = document.createElement("tr");
+        [pc.type, money(pc.price), pc.vat ?? "–", pc.step_size ?? "–"].forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      detail.appendChild(table);
+    }
+  }
+
+  $("tariffFind").addEventListener("click", () => {
+    const id = $("tariffSearch").value.trim();
+    if (id) {
+      showTariff(id).catch((e) => showError(e.message));
+    }
+  });
+  $("tariffPrev").addEventListener("click", () => {
+    tariffOffset = Math.max(0, tariffOffset - TARIFF_PAGE);
+    loadTariffs().catch((e) => showError(e.message));
+  });
+  $("tariffNext").addEventListener("click", () => {
+    tariffOffset += TARIFF_PAGE;
+    loadTariffs().catch((e) => showError(e.message));
+  });
+
+  refresh();
+</script>
+</body>
+</html>
