@@ -297,7 +297,7 @@ def save_tariffs(tariffs):
                 cursor.execute(
                     """
                     INSERT INTO tariffs (id, party_id, country_code, currency, type,
-                                         tax_included, start_date_time, last_updated)
+                         tax_included, start_date_time, last_updated)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     ON DUPLICATE KEY UPDATE
                         party_id = VALUES(party_id),

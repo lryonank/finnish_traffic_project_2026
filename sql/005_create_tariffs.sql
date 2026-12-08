@@ -6,7 +6,7 @@ USE afir_database;
 
 CREATE TABLE IF NOT EXISTS tariffs (
     id              VARCHAR(50)  PRIMARY KEY,  -- e.g. 'FIABCTTRF639245525578865583', Digitraffic tariff ID
-    operator_id     VARCHAR(20)  NOT NULL,     -- built from countryCode + '*' + partyId, e.g. 'FI*ABC'
+    party_id        VARCHAR(20)  NOT NULL,     -- built from countryCode + '*' + partyId, e.g. 'FI*ABC'
     currency        CHAR(3)      NOT NULL,     -- e.g. 'EUR'
     type            VARCHAR(30)  NOT NULL,     -- e.g. 'AD_HOC_PAYMENT'
     tax_included    VARCHAR(3),                -- taxIncluded, e.g. 'NO'

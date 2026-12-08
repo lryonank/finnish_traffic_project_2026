@@ -9,7 +9,7 @@ USE afir_database;
 CREATE TABLE IF NOT EXISTS evses (
     id                 	VARCHAR(50) PRIMARY KEY,  -- e.g. 'FI*ABC*E0222*1010*8', Digitraffic EVSE ID
     location_id        	VARCHAR(50) NOT NULL,     -- references locations.id
-    physical_reference 	VARCHAR(50),              -- evses[].physicalReference, e.g. '8'
+    physical_reference 	VARCHAR(255),              -- evses[].physicalReference, e.g. '8'
     created_at			DATETIME,                 -- properties.createdAt
     modified_at        	DATETIME,                 -- evses[].modifiedAt, converted to UTC
     FOREIGN KEY (location_id) REFERENCES locations(id)
