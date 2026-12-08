@@ -17,9 +17,8 @@ log = logging.getLogger(__name__)
 app = Flask(__name__)
 MAX_LIMIT = 200
 
-
+# here error is raised on purpose with HTTP status and a message for the user
 class ApiError(Exception):
-    """An error we raise on purpose, with an HTTP status and a message for the client."""
 
     def __init__(self, status, message):
         super().__init__(message)
@@ -27,15 +26,14 @@ class ApiError(Exception):
         self.message = message
 
 
-# ---------- helpers ----------
+# these are the helper functions
 
 def ok(data, **meta):
     # every successful response has the same shape: data plus meta
     return jsonify({"data": data, "meta": meta}), 200
 
-
+# this converts the database values to JSON-safe values (datetimes to ISO text, decimals to floats)
 def clean(row):
-    """Convert database values to JSON-safe values: datetimes to ISO text, decimals to floats."""
     out = {}
     for key, value in row.items():
         if isinstance(value, datetime):
@@ -70,8 +68,7 @@ def paging():
     return limit, offset
 
 
-# ---------- error handling: every error is JSON with the same shape ----------
-
+# Error handling: every error is the same format
 @app.errorhandler(ApiError)
 def handle_api_error(e):
     return jsonify({"error": {"status": e.status, "message": e.message}}), e.status
@@ -90,8 +87,7 @@ def handle_unexpected(e):
     return jsonify({"error": {"status": 500, "message": "internal server error"}}), 500
 
 
-# ---------- locations ----------
-
+# get the locations to the application
 @app.get("/api/locations")
 def list_locations():
     limit, offset = paging()
@@ -122,7 +118,7 @@ def get_location(location_id):
     return ok(clean(rows[0]))
 
 
-# ---------- charging points ----------
+# get the charging points to the application
 
 @app.get("/api/evses")
 def list_evses():
@@ -169,7 +165,7 @@ def get_evse(evse_id):
     return ok(evse)
 
 
-# ---------- aggregate ----------
+# aggregated status per operator
 
 @app.get("/api/summary/status-by-operator")
 def status_by_operator():

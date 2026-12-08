@@ -102,7 +102,7 @@ templates/index.html Web page
   unique ID.
 - The locations table is a snapshot. Re-running option 2 can add or update locations as the feed changes.
 
-# The use of AI in this projec
+# The use of AI in this project
 
 This Project has been written and designed by the author, however, most of the steps has been checked with Claude AI so that they work and if there were some errors Claude helped with debugging them. 
 

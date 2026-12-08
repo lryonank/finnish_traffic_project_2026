@@ -22,19 +22,30 @@ def create_database_schema():
         exit(1)
 
     try:
-        with conn.cursor() as cursor:
+        with (conn.cursor() as cursor):
             # run every .sql file in name order, so 000 runs before 001, and so on
             for file_name in sorted(os.listdir(SQL_DIR)):
                 if not file_name.endswith(".sql"):
                     continue
 
                 print(f"running {file_name}")
-                with open(os.path.join(SQL_DIR, file_name), encoding="utf-8-sig") as f:
+                with open(
+                        os.path.join(SQL_DIR, file_name),
+                        encoding="utf-8-sig"
+                ) as f:
                     script = f.read()
 
                 try:
-                    conn.cmd_query(script)
-                    conn.consume_results()
+                    # execute the entire SQL script
+                    cursor.execute(script)
+
+                    # consume all result sets before continuing
+                    while True:
+                        if cursor.with_rows:
+                            cursor.fetchall()
+                        if not cursor.nextset():
+                            break
+
                 except Exception:
                     print(f"failed in {file_name}")
                     raise
@@ -43,8 +54,10 @@ def create_database_schema():
             print("database setup complete")
 
     except Exception as e:
-        conn.rollback()
-        print(e)
+        traceback.print_exc()
+
+        if conn is not None and conn.is_connected():
+            conn.rollback()
 
     finally:
         if conn is not None:
