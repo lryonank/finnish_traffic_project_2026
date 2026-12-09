@@ -7,7 +7,7 @@
 
 USE afir_database;
 
-CREATE TABLE connector_tariffs (
+CREATE TABLE IF NOT EXISTS connector_tariffs (
     evse_id         VARCHAR(50)      NOT NULL,
     connector_index TINYINT UNSIGNED NOT NULL,
     tariff_id       VARCHAR(100)     NOT NULL,

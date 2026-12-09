@@ -5,7 +5,7 @@
 
 USE afir_database;
 
-CREATE TABLE tariff_price_components (
+CREATE TABLE IF NOT EXISTS tariff_price_components (
     tariff_id       VARCHAR(100)     NOT NULL,
     element_index   TINYINT UNSIGNED NOT NULL,
     component_index TINYINT UNSIGNED NOT NULL,  -- position in priceComponents
