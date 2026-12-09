@@ -5,12 +5,11 @@
 USE afir_database;
 
 CREATE TABLE IF NOT EXISTS tariffs (
-    id              VARCHAR(50)  PRIMARY KEY,  -- e.g. 'FIABCTTRF639245525578865583', Digitraffic tariff ID
-    party_id        VARCHAR(20)  NOT NULL,     -- built from countryCode + '*' + partyId, e.g. 'FI*ABC'
-    currency        CHAR(3)      NOT NULL,     -- e.g. 'EUR'
-    type            VARCHAR(30)  NOT NULL,     -- e.g. 'AD_HOC_PAYMENT'
-    tax_included    VARCHAR(3),                -- taxIncluded, e.g. 'NO'
-    start_date_time DATETIME,                  -- startDateTime, converted to UTC
-    last_updated    DATETIME,                  -- lastUpdated, converted to UTC
-    FOREIGN KEY (operator_id) REFERENCES operators(id)
+    id              VARCHAR(50)  PRIMARY KEY,   -- e.g. 'FIABCTTRF639245525578865583', Digitraffic tariff ID
+    party_id        VARCHAR(20)  NOT NULL,      -- built from countryCode + '*' + partyId, e.g. 'FI*ABC'
+    country_code    CHAR(10)     NOT NULL,      -- countryCode, e.g. 'FI'
+    currency        CHAR(3)      NOT NULL,      -- e.g. 'EUR'
+    tax_included    VARCHAR(3),                 -- taxIncluded, e.g. 'NO'
+    start_date_time DATETIME,                   -- startDateTime, converted to UTC
+    last_updated    DATETIME                    -- lastUpdated, converted to UTC
 );
