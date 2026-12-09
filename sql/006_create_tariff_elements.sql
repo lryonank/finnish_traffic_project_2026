@@ -3,7 +3,7 @@
 
 USE afir_database;
 
-CREATE TABLE tariff_elements (
+CREATE TABLE IF NOT EXISTS tariff_elements (
     tariff_id     VARCHAR(100)     NOT NULL,
     element_index TINYINT UNSIGNED NOT NULL,  -- position in the tariff's elements list
     start_time    CHAR(5),                    -- restrictions.startTime, e.g. '07:00'
